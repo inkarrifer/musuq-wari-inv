@@ -5,34 +5,56 @@ namespace App\Livewire;
 use Livewire\Component;
 use App\Models\Category;
 use Illuminate\Support\Str;
-use Livewire\Attributes\Layout; // 1. Importamos el atributo Layout
+use Livewire\Attributes\Layout;
 
-#[Layout('layouts.app')] // 2. Le indicamos que use el layout de Breeze
+#[Layout('layouts.app')]
 class CategoryComponent extends Component
 {
-    public $name;
+    public $category_id, $name;
 
     public function save()
     {
-        // Validación básica
         $this->validate([
-            'name' => 'required|min:3|unique:categories,name',
+            'name' => 'required|min:3|unique:categories,name,' . $this->category_id,
         ]);
 
-        // Creación en la base de datos
-        Category::create([
-            'name' => $this->name,
-            'slug' => Str::slug($this->name),
-        ]);
+        Category::updateOrCreate(
+            ['id' => $this->category_id], // Si existe este ID, actualiza. Si no, crea.
+            [
+                'name' => $this->name,
+                'slug' => Str::slug($this->name),
+            ]
+        );
 
-        // Limpiar el campo y mostrar mensaje
-        $this->reset('name');
-        session()->flash('message', 'Categoría registrada con éxito.');
+        $this->reset(['category_id', 'name']);
+        session()->flash('message', 'Operación realizada con éxito.');
+    }
+
+    public function edit($id)
+    {
+        $category = Category::findOrFail($id);
+        $this->category_id = $category->id;
+        $this->name = $category->name;
+    }
+
+    public function cancelEdit()
+    {
+        $this->reset(['category_id', 'name']);
+    }
+
+    public function delete($id)
+    {
+        $category = Category::findOrFail($id);
+        if ($category->products()->count() > 0) {
+            session()->flash('error', 'No se puede eliminar: Hay productos usando esta categoría.');
+            return;
+        }
+        $category->delete();
+        session()->flash('message', 'Categoría eliminada correctamente.');
     }
 
     public function render()
     {
-        // Enviamos las categorías a la vista, ordenadas por la más reciente
         return view('livewire.category-component', [
             'categories' => Category::latest()->get()
         ]);

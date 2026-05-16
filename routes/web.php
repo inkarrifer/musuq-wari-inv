@@ -35,4 +35,9 @@ Route::get('/reportes', App\Livewire\ReportComponent::class)
     ->middleware(['auth', 'verified'])
     ->name('reportes');
 
+// Nueva ruta para usuarios
+Route::get('/usuarios', App\Livewire\UserComponent::class)
+    ->middleware(['auth', 'verified'])
+    ->name('usuarios');
+
 require __DIR__.'/auth.php';

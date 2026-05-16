@@ -5,25 +5,97 @@ namespace App\Livewire;
 use Livewire\Component;
 use App\Models\Movement;
 use App\Models\Product;
+use App\Models\User;
 use Livewire\Attributes\Layout;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 #[Layout('layouts.app')]
 class MovementComponent extends Component
 {
-    // Usamos 'entry' (entrada) por defecto
-    public $product_id, $type = 'entry', $quantity, $unit_cost, $unit_price, $provider, $comments;
+    public $type = 'entry', $quantity, $unit_cost, $unit_price, $provider, $comments;
+    
+    public $target_user_id; 
+    public $product_id;
+    public $search_product = ''; 
+    public $selected_product_name = '';
+    public $movement_id; // <-- Nueva variable
+    
+    // Nueva variable para controlar si mostramos la lista tipo Combo Box
+    public $showDropdown = false; 
+
+    public function mount()
+    {
+        $this->target_user_id = auth()->id();
+    }
+
+    public function updatedTargetUserId()
+    {
+        $this->resetProduct();
+    }
+
+    // Cada vez que escribes algo, automáticamente se abre la lista de sugerencias
+    public function updatedSearchProduct()
+    {
+        $this->showDropdown = true;
+    }
+
+    public function selectProduct($id, $name, $stock)
+    {
+        $this->product_id = $id;
+        $this->selected_product_name = $name . ' (Stock actual: ' . $stock . ')';
+        $this->search_product = ''; 
+        $this->showDropdown = false; // Cerramos la lista
+    }
+
+    public function resetProduct()
+    {
+        $this->product_id = null;
+        $this->selected_product_name = '';
+        $this->search_product = '';
+        $this->showDropdown = false;
+    }
+
+    public function edit($id)
+    {
+        $movement = Movement::with('product')->findOrFail($id);
+        
+        $this->movement_id = $movement->id;
+        $this->target_user_id = $movement->product->user_id;
+        $this->product_id = $movement->product_id;
+        
+        // Simulamos la selección en el Combo Box inteligente
+        $this->selected_product_name = $movement->product->name . ' (Stock actual: ' . $movement->product->stock . ')';
+        
+        $this->type = $movement->type;
+        $this->quantity = $movement->quantity;
+        $this->unit_cost = $movement->unit_cost;
+        $this->unit_price = $movement->unit_price;
+        $this->provider = $movement->provider;
+        $this->comments = $movement->comments;
+        $this->showDropdown = false;
+    }
+
+    public function cancelEdit()
+    {
+        $this->reset(['movement_id', 'product_id', 'selected_product_name', 'search_product', 'showDropdown', 'quantity', 'unit_cost', 'unit_price', 'provider', 'comments']);
+    }
+
+    public function delete($id)
+    {
+        Movement::findOrFail($id)->delete();
+        session()->flash('message', 'Movimiento eliminado. El stock se ha recalculado automáticamente.');
+    }
 
     public function save()
     {
-        // Validaciones base comunes
         $rules = [
+            'target_user_id' => 'required|exists:users,id',
             'product_id' => 'required|exists:products,id',
             'type' => 'required|in:entry,exit',
             'quantity' => 'required|integer|min:1',
             'comments' => 'nullable|string',
         ];
 
-        // Lógica condicional: Si es compra (entrada) pedimos costo. Si es venta (salida) pedimos precio.
         if ($this->type === 'entry') {
             $rules['unit_cost'] = 'required|numeric|min:0';
             $rules['provider'] = 'nullable|string';
@@ -33,54 +105,140 @@ class MovementComponent extends Component
             $this->unit_cost = 0; 
             $this->provider = null;
             
-            // Validación estricta de inventario para salidas
+            // Verificación de stock (ignorando la cantidad del movimiento actual si estamos editando)
             $product = Product::find($this->product_id);
-            if ($product->stock < $this->quantity) {
-                $this->addError('quantity', 'Stock insuficiente. Solo tienes ' . $product->stock . ' unidades disponibles.');
+            
+            // Calculamos cuánto stock real hay disponible para esta operación
+            $stockDisponible = $product->stock;
+            if ($this->movement_id) {
+                $movimientoActual = Movement::find($this->movement_id);
+                // Si estamos editando una salida, devolvemos temporalmente esa cantidad al stock disponible
+                if ($movimientoActual->type === 'exit') {
+                    $stockDisponible += $movimientoActual->quantity;
+                }
+            }
+
+            if ($stockDisponible < $this->quantity) {
+                $this->addError('quantity', 'Stock insuficiente. Solo tienes ' . $stockDisponible . ' unidades disponibles.');
                 return;
             }
         }
 
         $this->validate($rules);
 
-        // Registro en la base de datos
-        Movement::create([
-            'product_id' => $this->product_id,
-            'user_id' => auth()->id(), // Registra quién hizo la operación en el sistema
-            'type' => $this->type,
-            'quantity' => $this->quantity,
-            'unit_cost' => $this->unit_cost ?: 0,
-            'unit_price' => $this->unit_price ?: 0,
-            'provider' => $this->provider,
-            'comments' => $this->comments,
-        ]);
+        Movement::updateOrCreate(
+            ['id' => $this->movement_id],
+            [
+                'product_id' => $this->product_id,
+                'user_id' => auth()->id(),
+                'type' => $this->type,
+                'quantity' => $this->quantity,
+                'unit_cost' => $this->unit_cost ?: 0,
+                'unit_price' => $this->unit_price ?: 0,
+                'provider' => $this->provider,
+                'comments' => $this->comments,
+            ]
+        );
 
-        // Limpiar formulario y notificar
-        $this->reset(['product_id', 'quantity', 'unit_cost', 'unit_price', 'provider', 'comments']);
-        session()->flash('message', 'Movimiento de inventario registrado con éxito.');
+        $this->cancelEdit();
+        session()->flash('message', 'Movimiento registrado/actualizado con éxito.');
+    }
+
+    private function getExportData()
+    {
+        $user = auth()->user();
+        $isAdmin = $user->hasRole('Admin');
+        
+        // Usamos la misma lógica que en el render
+        $query = Movement::with(['product.owner', 'registrar'])->latest();
+        
+        if (!$isAdmin) {
+            $query->whereHas('product', function($q) use ($user) {
+                $q->where('user_id', $user->id);
+            });
+        } else {
+            if ($this->target_user_id) {
+                $query->whereHas('product', function($q) {
+                    $q->where('user_id', $this->target_user_id);
+                });
+            }
+        }
+        return $query->get();
+    }
+
+    public function exportPdf()
+    {
+        $movements = $this->getExportData();
+        $pdf = Pdf::loadView('pdf.movements', [
+            'movements' => $movements, 
+            'fecha' => now()->format('d/m/Y H:i'),
+            'dueño' => User::find($this->target_user_id)->name ?? 'Todos'
+        ]);
+        return response()->streamDownload(fn () => print($pdf->output()), 'historial-inventario.pdf');
+    }
+
+    public function exportExcel()
+    {
+        $movements = $this->getExportData();
+        return response()->streamDownload(function() use($movements) {
+            $file = fopen('php://output', 'w');
+            fputs($file, $bom =(chr(0xEF) . chr(0xBB) . chr(0xBF))); 
+            fputcsv($file, ['Fecha', 'Tipo', 'Producto', 'Dueño', 'Cantidad', 'Monto Unit.', 'Digitado Por']);
+            foreach ($movements as $m) {
+                fputcsv($file, [
+                    $m->created_at->format('d/m/Y H:i'),
+                    $m->type === 'entry' ? 'ENTRADA' : 'SALIDA',
+                    $m->product->name,
+                    $m->product->owner->name,
+                    $m->quantity,
+                    $m->type === 'entry' ? $m->unit_cost : $m->unit_price,
+                    $m->registrar->name
+                ]);
+            }
+            fclose($file);
+        }, 'historial-inventario.csv');
     }
 
     public function render()
     {
         $user = auth()->user();
+        $isAdmin = $user->hasRole('Admin');
 
-        // 1. En el selector de productos, solo mostrar los suyos
-        $productsQuery = Product::orderBy('name');
-        if (!$user->hasRole('Admin')) {
-            $productsQuery->where('user_id', $user->id);
+        $users = $isAdmin ? User::orderBy('name')->get() : collect([]);
+
+        // Lógica Híbrida: Si showDropdown es verdadero, traemos los productos.
+        // Si escribió algo, los filtramos. Si no escribió nada, traemos TODOS los productos del dueño.
+        $productsList = collect([]);
+        if ($this->showDropdown && !$this->product_id) {
+            $query = Product::where('user_id', $this->target_user_id);
+            
+            if (strlen($this->search_product) > 0) {
+                $query->where(function($q) {
+                    $q->where('name', 'like', '%' . $this->search_product . '%')
+                          ->orWhere('sku', 'like', '%' . $this->search_product . '%');
+                });
+            }
+            $productsList = $query->orderBy('name')->get();
         }
 
-        // 2. En la tabla inferior, solo mostrar los movimientos de sus productos
-        $movementsQuery = Movement::with(['product', 'registrar'])->latest()->take(20);
-        if (!$user->hasRole('Admin')) {
+        $movementsQuery = Movement::with(['product.owner', 'registrar'])->latest()->take(20);
+        if (!$isAdmin) {
             $movementsQuery->whereHas('product', function($q) use ($user) {
                 $q->where('user_id', $user->id);
             });
+        } else {
+            if ($this->target_user_id) {
+                $movementsQuery->whereHas('product', function($q) {
+                    $q->where('user_id', $this->target_user_id);
+                });
+            }
         }
 
         return view('livewire.movement-component', [
-            'products' => $productsQuery->get(),
+            'users' => $users,
+            'productsList' => $productsList,
             'movements' => $movementsQuery->get(),
+            'isAdmin' => $isAdmin
         ]);
     }
 }
