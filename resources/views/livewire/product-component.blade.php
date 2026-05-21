@@ -13,10 +13,10 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                     Exportar Excel
                 </button>
-                <button type="button" wire:click="exportPdf" class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 shadow flex items-center gap-2 text-sm font-bold transition">
+                <a href="{{ route('catalogo.pdf', ['user_id' => $filter_user_id, 'category_id' => $filter_category_id]) }}" target="_blank" class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 shadow flex items-center gap-2 text-sm font-bold transition">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
                     Exportar PDF
-                </button>
+                </a>
             </div>
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-6">
                 
@@ -150,6 +150,37 @@
                         {{ session('error') }}
                     </div>
                 @endif
+
+                <!-- Filtros de la Tabla de Catálogo -->
+                <div class="bg-gray-50 p-4 rounded-lg mb-4 flex flex-wrap gap-4 items-end border border-gray-200 mt-8">
+                    @if($isAdmin)
+                    <div class="flex-1 min-w-[200px]">
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Filtrar por Dueño</label>
+                        <select wire:model.live="filter_user_id" class="w-full border-gray-300 rounded-md text-sm">
+                            <option value="">Todos los dueños</option>
+                            @foreach($users as $u)
+                                <option value="{{ $u->id }}">{{ $u->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @endif
+                    
+                    <div class="flex-1 min-w-[200px]">
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Filtrar por Categoría</label>
+                        <select wire:model.live="filter_category_id" class="w-full border-gray-300 rounded-md text-sm">
+                            <option value="">Todas las categorías</option>
+                            @foreach($categories as $c)
+                                <option value="{{ $c->id }}">{{ $c->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <button wire:click="$set('filter_user_id', ''); $set('filter_category_id', '');" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-300 text-sm font-bold transition">
+                            Limpiar Filtros
+                        </button>
+                    </div>
+                </div>
 
                 <!-- Tabla de Productos -->
                 <div class="overflow-x-auto">

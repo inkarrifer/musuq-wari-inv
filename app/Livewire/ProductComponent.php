@@ -21,6 +21,10 @@ class ProductComponent extends Component
     public $similarProducts = [];
     public $nameExists = false;
 
+    // NUEVAS: Variables para los filtros de la tabla
+    public $filter_user_id = '';
+    public $filter_category_id = '';
+
     // Se ejecuta cada vez que escribes en el nombre o cambias de dueño
     public function updatedName() { $this->checkName(); }
     public function updatedUserId() { $this->checkName(); }
@@ -150,17 +154,58 @@ class ProductComponent extends Component
         session()->flash('message', 'Producto eliminado.');
     }
 
+    public function exportExcel()
+    {
+        $user = auth()->user();
+        $query = Product::with(['category', 'owner'])->latest();
+        
+        if (!$user->hasRole('Admin')) {
+            $query->where('user_id', $user->id);
+        } elseif ($this->filter_user_id) {
+            $query->where('user_id', $this->filter_user_id);
+        }
+
+        if ($this->filter_category_id) {
+            $query->where('category_id', $this->filter_category_id);
+        }
+
+        $products = $query->get();
+
+        return response()->streamDownload(function() use($products) {
+            $file = fopen('php://output', 'w');
+            fputs($file, $bom =(chr(0xEF) . chr(0xBB) . chr(0xBF))); 
+            fputcsv($file, ['SKU', 'Producto', 'Categoría', 'Dueño del Capital', 'Stock Actual', 'Stock Minimo']);
+            foreach ($products as $p) {
+                fputcsv($file, [$p->sku, $p->name, $p->category->name, $p->owner->name, $p->stock, $p->min_stock]);
+            }
+            fclose($file);
+        }, 'catalogo-musuq-wari.csv');
+    }
+
     public function render()
     {
         $user = auth()->user();
+        $isAdmin = $user->hasRole('Admin');
         
         $productsQuery = Product::with(['category', 'owner'])->latest();
-        if (!$user->hasRole('Admin')) {
+        
+        // 1. Permisos base: Si no es Admin, solo ve lo suyo
+        if (!$isAdmin) {
             $productsQuery->where('user_id', $user->id);
+        } else {
+            // Si es Admin y usó el filtro de dueño
+            if ($this->filter_user_id) {
+                $productsQuery->where('user_id', $this->filter_user_id);
+            }
+        }
+
+        // 2. Filtro de Categoría (Para todos los roles)
+        if ($this->filter_category_id) {
+            $productsQuery->where('category_id', $this->filter_category_id);
         }
 
         $usersQuery = User::orderBy('name');
-        if (!$user->hasRole('Admin')) {
+        if (!$isAdmin) {
             $usersQuery->where('id', $user->id);
             if (!$this->product_id && !$this->user_id) { 
                 $this->user_id = $user->id; 
@@ -171,6 +216,7 @@ class ProductComponent extends Component
             'products' => $productsQuery->get(),
             'categories' => Category::orderBy('name')->get(),
             'users' => $usersQuery->get(),
+            'isAdmin' => $isAdmin,
         ]);
     }
 }

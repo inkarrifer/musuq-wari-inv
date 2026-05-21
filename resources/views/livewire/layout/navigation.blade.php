@@ -21,10 +21,20 @@ new class extends Component
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between h-16">
             <div class="flex">
-                <!-- Logo -->
+                <!-- Logo Dinámico -->
                 <div class="shrink-0 flex items-center">
-                    <a href="{{ route('dashboard') }}" wire:navigate>
-                        <x-application-logo class="block h-9 w-auto fill-current text-gray-800" />
+                    <a href="{{ route('dashboard') }}" class="flex items-center gap-2" wire:navigate>
+                        @php
+                            $companyLogo = \App\Models\Setting::where('key', 'company_logo')->value('value');
+                            $companyName = \App\Models\Setting::where('key', 'company_name')->value('value') ?? 'Musuq Wari';
+                        @endphp
+
+                        @if($companyLogo)
+                            <img src="{{ asset('storage/' . $companyLogo) }}" alt="Logo" class="h-9 w-auto object-contain">
+                        @else
+                            <x-application-logo class="block h-9 w-auto fill-current text-gray-800" />
+                        @endif
+                        <span class="font-bold text-gray-800 text-lg hidden sm:block">{{ $companyName }}</span>
                     </a>
                 </div>
 
@@ -51,6 +61,9 @@ new class extends Component
                         <x-nav-link :href="route('usuarios')" :active="request()->routeIs('usuarios')" wire:navigate>
                             {{ __('Usuarios') }}
                         </x-nav-link>
+                        <x-nav-link :href="route('configuracion')" :active="request()->routeIs('configuracion')" wire:navigate>
+                            {{ __('Configuración') }}
+                        </x-nav-link>
                     @endrole
                 </div>
             </div>
@@ -67,7 +80,15 @@ new class extends Component
                 
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
-                        <button class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-500 bg-white hover:text-gray-700 focus:outline-none transition ease-in-out duration-150">
+                        <!-- Reemplaza el botón del Dropdown del usuario por esto: -->
+                        <button class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-500 bg-white hover:text-gray-700 focus:outline-none transition ease-in-out duration-150 gap-2">
+                            @if(auth()->user()->avatar)
+                                <img class="h-8 w-8 object-cover rounded-full border border-gray-200" src="{{ asset('storage/' . auth()->user()->avatar) }}" alt="Avatar">
+                            @else
+                                <div class="h-8 w-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-xs border border-indigo-200">
+                                    {{ substr(auth()->user()->name, 0, 1) }}
+                                </div>
+                            @endif
                             <div x-data="{{ json_encode(['name' => auth()->user()->name]) }}" x-text="name" x-on:profile-updated.window="name = $event.detail.name"></div>
 
                             <div class="ms-1">
@@ -128,6 +149,9 @@ new class extends Component
             @role('Admin')
                 <x-responsive-nav-link :href="route('usuarios')" :active="request()->routeIs('usuarios')" wire:navigate>
                     {{ __('Usuarios') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('configuracion')" :active="request()->routeIs('configuracion')" wire:navigate>
+                    {{ __('Configuración') }}
                 </x-responsive-nav-link>
             @endrole
         </div>
