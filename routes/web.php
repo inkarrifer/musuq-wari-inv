@@ -160,4 +160,9 @@ Route::get('/inventario/pdf', function (Illuminate\Http\Request $request) {
     return $pdf->stream('historial-inventario.pdf');
 })->middleware(['auth'])->name('inventario.pdf');
 
+// Nueva ruta para caja
+Route::get('/caja', \App\Livewire\ExpenseComponent::class)
+    ->middleware(['auth', 'verified'])
+    ->name('caja');
+
 require __DIR__.'/auth.php';
