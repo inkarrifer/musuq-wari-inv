@@ -33,7 +33,6 @@
                     <p class="text-sm text-gray-500 font-semibold uppercase">Total Ingresos (Ventas)</p>
                     <h3 class="text-3xl font-bold text-gray-800 mt-2">S/. {{ number_format($ventas_totales, 2) }}</h3>
                 </div>
-                <!-- NUEVO: Ganancia Neta -->
                 <div class="bg-white rounded-lg shadow p-6 border-l-4 {{ $ganancia_neta >= 0 ? 'border-indigo-600' : 'border-red-600' }}">
                     <p class="text-sm text-gray-500 font-semibold uppercase">Ganancia Neta (Ventas - Compras)</p>
                     <h3 class="text-3xl font-bold mt-2 {{ $ganancia_neta >= 0 ? 'text-indigo-700' : 'text-red-600' }}">
@@ -74,46 +73,59 @@
                     </div>
 
                     <!-- Fila Inferior: Buscador de Productos -->
-                    <div class="w-full relative mt-2 pt-4 border-t border-gray-200">
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Filtrar por Producto Específico</label>
+                    <div class="w-full relative mt-2 pt-4 border-t border-gray-200 flex flex-wrap gap-4 items-start">
                         
-                        @if(!$product_id)
-                            <div class="relative">
-                                <input type="text" wire:model.live.debounce.300ms="search_product" 
-                                       wire:click="$set('showDropdown', true)"
-                                       placeholder="Buscar un producto (Deja en blanco para mostrar todos)..." 
-                                       class="w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 text-sm pr-10">
-                                
-                                <button type="button" wire:click="$toggle('showDropdown')" class="absolute inset-y-0 right-0 px-3 flex items-center bg-gray-100 border-l border-gray-300 rounded-r-md text-gray-600 hover:bg-gray-200">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                                </button>
-                            </div>
+                        <div class="flex-1 relative w-full">
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Filtrar por Producto Específico</label>
                             
-                            @if($showDropdown)
-                                <div class="absolute z-50 w-full bg-white border border-gray-300 rounded-md shadow-2xl mt-1 max-h-60 overflow-y-auto">
-                                    <div class="p-2 bg-gray-100 border-b flex justify-between items-center sticky top-0">
-                                        <span class="text-xs text-gray-500 font-semibold uppercase">Sugerencias</span>
-                                        <button type="button" wire:click="$set('showDropdown', false)" class="text-red-600 font-bold p-1">X</button>
-                                    </div>
-                                    @forelse($productsList as $prod)
-                                        <div wire:click="selectProduct({{ $prod->id }}, '{{ $prod->name }}')" 
-                                             class="p-3 hover:bg-indigo-50 cursor-pointer border-b border-gray-100 text-gray-800 text-sm font-medium">
-                                            {{ $prod->name }}
+                            @if(!$product_id)
+                                <div class="relative">
+                                    <input type="text" wire:model.live.debounce.300ms="search_product" 
+                                           wire:click="$set('showDropdown', true)"
+                                           placeholder="Buscar un producto (Deja en blanco para mostrar todos)..." 
+                                           class="w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 text-sm pr-10">
+                                    
+                                    <button type="button" wire:click="$toggle('showDropdown')" class="absolute inset-y-0 right-0 px-3 flex items-center bg-gray-100 border-l border-gray-300 rounded-r-md text-gray-600 hover:bg-gray-200">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                                    </button>
+                                </div>
+                                
+                                @if($showDropdown)
+                                    <div class="absolute z-50 w-full bg-white border border-gray-300 rounded-md shadow-2xl mt-1 max-h-60 overflow-y-auto">
+                                        <div class="p-2 bg-gray-100 border-b flex justify-between items-center sticky top-0">
+                                            <span class="text-xs text-gray-500 font-semibold uppercase">Sugerencias</span>
+                                            <button type="button" wire:click="$set('showDropdown', false)" class="text-red-600 font-bold p-1">X</button>
                                         </div>
-                                    @empty
-                                        <div class="p-3 text-gray-500 text-sm text-center italic">Escribe para buscar...</div>
-                                    @endforelse
+                                        @forelse($productsList as $prod)
+                                            <div wire:click="selectProduct({{ $prod->id }}, '{{ $prod->name }}')" 
+                                                 class="p-3 hover:bg-indigo-50 cursor-pointer border-b border-gray-100 text-gray-800 text-sm font-medium">
+                                                {{ $prod->name }}
+                                            </div>
+                                        @empty
+                                            <div class="p-3 text-gray-500 text-sm text-center italic">Escribe para buscar...</div>
+                                        @endforelse
+                                    </div>
+                                @endif
+                            @else
+                                <div class="w-full bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-md p-2 flex justify-between items-center shadow-sm">
+                                    <span class="font-bold text-sm flex items-center gap-2">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                                        {{ $selected_product_name }}
+                                    </span>
+                                    <button type="button" wire:click="resetProduct" class="text-red-500 hover:text-red-700 font-bold text-xs underline px-2">Quitar filtro de producto</button>
                                 </div>
                             @endif
-                        @else
-                            <div class="w-full bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-md p-2 flex justify-between items-center shadow-sm">
-                                <span class="font-bold text-sm flex items-center gap-2">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                                    {{ $selected_product_name }}
-                                </span>
-                                <button type="button" wire:click="resetProduct" class="text-red-500 hover:text-red-700 font-bold text-xs underline px-2">Quitar filtro de producto</button>
-                            </div>
-                        @endif
+                        </div>
+
+                        <div class="w-full sm:w-auto min-w-[150px]">
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Mostrar</label>
+                            <select wire:model.live="perPage" class="w-full border-gray-300 rounded-md text-sm shadow-sm focus:ring-indigo-500">
+                                <option value="10">10 por pág.</option>
+                                <option value="20">20 por pág.</option>
+                                <option value="50">50 por pág.</option>
+                                <option value="100">100 por pág.</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
 
@@ -153,6 +165,10 @@
                             @endforelse
                         </tbody>
                     </table>
+                </div>
+                
+                <div class="mt-4">
+                    {{ $movements->links(data: ['scrollTo' => false]) }}
                 </div>
 
             </div>

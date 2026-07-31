@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use Livewire\Component;
+use Livewire\WithPagination; // NUEVO 1: Importar Paginación
 use App\Models\Product;
 use App\Models\Category;
 use App\Models\User;
@@ -13,6 +14,8 @@ use Livewire\Attributes\Layout;
 #[Layout('layouts.app')]
 class ProductComponent extends Component
 {
+    use WithPagination; // NUEVO 2: Usar Paginación en la clase
+
     public $product_id, $sku, $name = '', $description, $category_id, $user_id, $min_stock = 5;
     
     // Nuevas variables
@@ -25,9 +28,16 @@ class ProductComponent extends Component
     public $filter_user_id = '';
     public $filter_category_id = '';
 
+    public $perPage = 10; // NUEVO 3: Variable para cantidad de registros por página
+
     // Se ejecuta cada vez que escribes en el nombre o cambias de dueño
     public function updatedName() { $this->checkName(); }
     public function updatedUserId() { $this->checkName(); }
+
+    // NUEVO 4: Resetear la página a la 1 cuando se cambian los filtros o la cantidad
+    public function updatedFilterUserId() { $this->resetPage(); }
+    public function updatedFilterCategoryId() { $this->resetPage(); }
+    public function updatedPerPage() { $this->resetPage(); }
 
     public function checkName()
     {
@@ -213,7 +223,7 @@ class ProductComponent extends Component
         }
 
         return view('livewire.product-component', [
-            'products' => $productsQuery->get(),
+            'products' => $productsQuery->paginate($this->perPage), // NUEVO 5: Cambiar ->get() por ->paginate()
             'categories' => Category::orderBy('name')->get(),
             'users' => $usersQuery->get(),
             'isAdmin' => $isAdmin,

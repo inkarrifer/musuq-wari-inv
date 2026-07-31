@@ -153,6 +153,16 @@
 
                 <!-- Filtros de la Tabla de Catálogo -->
                 <div class="bg-gray-50 p-4 rounded-lg mb-4 flex flex-wrap gap-4 items-end border border-gray-200 mt-8">
+                    <div class="w-full sm:w-auto">
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Mostrar</label>
+                        <select wire:model.live="perPage" class="border-gray-300 rounded-md text-sm shadow-sm focus:ring-indigo-500">
+                            <option value="10">10 registros</option>
+                            <option value="20">20 registros</option>
+                            <option value="50">50 registros</option>
+                            <option value="100">100 registros</option>
+                        </select>
+                    </div>
+
                     @if($isAdmin)
                     <div class="flex-1 min-w-[200px]">
                         <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Filtrar por Dueño</label>
@@ -227,6 +237,10 @@
                             @endforelse
                         </tbody>
                     </table>
+                </div>
+
+                <div class="mt-4">
+                    {{ $products->links(data: ['scrollTo' => false]) }}
                 </div>
 
             </div>

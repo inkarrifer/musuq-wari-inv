@@ -160,7 +160,19 @@
                 @endif
 
                 <!-- Historial de Movimientos -->
-                <h3 class="text-lg font-medium text-gray-800 mb-4">Últimos Movimientos {{ $isAdmin ? 'de este dueño' : '' }}</h3>
+                <div class="flex justify-between items-end mb-4">
+                    <h3 class="text-lg font-medium text-gray-800">Historial de Movimientos {{ $isAdmin ? 'de este dueño' : '' }}</h3>
+                    
+                    <div class="flex items-center gap-2">
+                        <label class="text-xs font-bold text-gray-700 uppercase">Mostrar:</label>
+                        <select wire:model.live="perPage" class="border-gray-300 rounded-md text-sm shadow-sm focus:ring-indigo-500 py-1">
+                            <option value="10">10</option>
+                            <option value="20">20</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </div>
+                </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse text-sm">
                         <thead>
@@ -198,6 +210,10 @@
                             @endforelse
                         </tbody>
                     </table>
+                </div>
+
+                <div class="mt-4">
+                    {{ $movements->links(data: ['scrollTo' => false]) }}
                 </div>
 
             </div>

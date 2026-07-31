@@ -8,10 +8,15 @@ use App\Models\Product;
 use App\Models\User;
 use Livewire\Attributes\Layout;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Livewire\WithPagination; // NUEVO 1: Importar Paginación
 
 #[Layout('layouts.app')]
 class MovementComponent extends Component
 {
+    use WithPagination; // NUEVO 2: Usar Paginación
+
+    public $perPage = 10; // NUEVO 3: Variable de cantidad por página
+
     public $type = 'entry', $quantity, $unit_cost, $unit_price, $provider, $comments;
     
     public $target_user_id; 
@@ -31,6 +36,13 @@ class MovementComponent extends Component
     public function updatedTargetUserId()
     {
         $this->resetProduct();
+        $this->resetPage(); // NUEVO 4: Volver a la página 1 si el Admin cambia de dueño
+    }
+
+    // NUEVO 5: Volver a la página 1 si cambias la cantidad a mostrar
+    public function updatedPerPage() 
+    { 
+        $this->resetPage(); 
     }
 
     // Cada vez que escribes algo, automáticamente se abre la lista de sugerencias
@@ -221,7 +233,9 @@ class MovementComponent extends Component
             $productsList = $query->orderBy('name')->get();
         }
 
-        $movementsQuery = Movement::with(['product.owner', 'registrar'])->latest()->take(20);
+        // NUEVO 6: Quitar el ->take(20) de la consulta
+        $movementsQuery = Movement::with(['product.owner', 'registrar'])->latest();
+
         if (!$isAdmin) {
             $movementsQuery->whereHas('product', function($q) use ($user) {
                 $q->where('user_id', $user->id);
@@ -237,7 +251,8 @@ class MovementComponent extends Component
         return view('livewire.movement-component', [
             'users' => $users,
             'productsList' => $productsList,
-            'movements' => $movementsQuery->get(),
+            // NUEVO 7: Cambiar ->get() por ->paginate()
+            'movements' => $movementsQuery->paginate($this->perPage),
             'isAdmin' => $isAdmin
         ]);
     }
